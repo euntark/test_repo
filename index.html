@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>귤돌이의 점프</title>
+<meta name="claude:search" content="귤 캐릭터로 달리고 뛰는 횡스크롤 점프 액션 웹 게임. 별을 모으고 게를 밟으며 깃발까지 간다. 터치 버튼과 키보드를 지원한다.">
+<style>
+:root{--bg:#eef6f8;--fg:#173a40;--btn:#ff8a1f;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#10262b;--fg:#e3f2f4;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#10262b;--fg:#e3f2f4;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif;text-align:center;user-select:none;-webkit-user-select:none}
+h1{font-size:1.2rem;margin:10px}
+canvas{width:100%;max-width:720px;display:block;margin:auto}
+p{margin:8px;min-height:1.4em}
+nav{display:flex;gap:10px;max-width:480px;margin:auto;padding:8px}
+button{flex:1;padding:22px 0;font-size:1.3rem;border:0;border-radius:14px;background:var(--btn);color:#2b1500;touch-action:none}
+</style>
+</head>
+<body>
+<h1>귤돌이의 점프</h1>
+<canvas id="c" width="480" height="270"></canvas>
+<p id="msg" aria-live="polite"></p>
+<nav><button id="l" aria-label="왼쪽">◀</button><button id="r" aria-label="오른쪽">▶</button><button id="j">점프</button></nav>
+<script>
+const x=document.getElementById('c').getContext('2d'),msg=document.getElementById('msg');
+const G=230,END=2350,key={};
+const ground=[[0,500],[580,1050],[1140,1600],[1700,2500]];
+const blocks=[[220,170,80],[360,125,70],[720,165,90],[880,120,70],[1270,170,60],[1390,125,90],[1830,175,50],[1920,135,50],[2010,95,80]];
+let p,stars,crabs,score,over;
+function reset(){
+ p={x:40,y:G-24,vx:0,vy:0,on:false};score=0;over=false;
+ stars=[[255,140],[395,95],[540,150],[760,135],[915,90],[1095,150],[1435,95],[1650,140],[2050,65],[2200,200]].map(a=>({x:a[0],y:a[1]}));
+ crabs=[[380,300,480],[800,620,1000],[1300,1180,1560],[1850,1750,2000],[2150,2080,2280]].map(a=>({x:a[0],a:a[1],b:a[2],d:1}));
+ msg.textContent='별을 모으고 깃발까지 가세요. 게는 위에서 밟으세요.';
+}
+function end(t){over=true;msg.textContent=t+' 별 '+score+'/10. 점프를 누르면 다시 시작해요.';}
+function jump(){if(over){reset();return}if(p.on){p.vy=-9.6;p.on=false}}
+function step(){
+ if(over)return;
+ p.vx=(key.r?3.2:0)-(key.l?3.2:0);
+ p.x=Math.max(0,p.x+p.vx);
+ const old=p.y+24;p.vy+=.45;p.y+=p.vy;p.on=false;
+ const floors=ground.map(g=>[g[0],G,g[1]-g[0]]).concat(blocks);
+ for(const [bx,by,w] of floors)
+  if(p.vy>=0&&p.x+20>bx&&p.x<bx+w&&old<=by+1&&p.y+24>=by){p.y=by-24;p.vy=0;p.on=true}
+ stars=stars.filter(s=>{const hit=Math.hypot(p.x+10-s.x,p.y+12-s.y)<22;if(hit)score++;return !hit});
+ for(const c of [...crabs]){
+  c.x+=c.d*1.1;if(c.x<c.a||c.x>c.b)c.d*=-1;
+  if(p.x+20>c.x&&p.x<c.x+24&&p.y+24>G-16){
+   if(p.vy>0&&old<=G-8){crabs.splice(crabs.indexOf(c),1);p.vy=-7}else end('게에게 잡혔어요.')
+  }
+ }
+ if(p.y>300)end('바다에 빠졌어요.');
+ if(p.x>END)end('도착했어요!');
+}
+function box(c,a,b,w,h){x.fillStyle=c;x.fillRect(a,b,w,h)}
+function dot(c,a,b,r){x.fillStyle=c;x.beginPath();x.arc(a,b,r,0,7);x.fill()}
+function draw(){
+ const cam=Math.max(0,Math.min(p.x-180,2500-480));
+ box('#8fd3ec',0,0,480,270);box('#2b88a8',0,240,480,30);
+ x.save();x.translate(-cam,0);
+ for(const [a,b] of ground){box('#4a4f55',a,G,b-a,40);box('#6fbf4a',a,G,b-a,8)}
+ for(const [a,b,w] of blocks){box('#4a4f55',a,b,w,16);box('#c9ced3',a,b,w,4)}
+ x.font='22px sans-serif';x.textAlign='center';
+ for(const s of stars){x.fillStyle='#ffe14d';x.fillText('★',s.x,s.y+8)}
+ for(const c of crabs){box('#e0453a',c.x,G-13,24,11);dot('#e0453a',c.x,G-13,5);dot('#e0453a',c.x+24,G-13,5);box('#000',c.x+6,G-11,3,3);box('#000',c.x+15,G-11,3,3)}
+ box('#fff',END+10,G-90,4,90);box('#ff8a1f',END+14,G-90,34,22);
+ dot('#ff8a1f',p.x+10,p.y+13,12);box('#3d8b37',p.x+8,p.y-2,9,5);
+ const e=p.vx<0?-4:4;box('#000',p.x+6+e,p.y+9,3,4);box('#000',p.x+13+e,p.y+9,3,4);
+ x.restore();
+ x.fillStyle='#0b2b33';x.textAlign='left';x.font='bold 16px sans-serif';x.fillText('★ '+score+' / 10',10,22);
+}
+function hold(id,down,up){
+ const b=document.getElementById(id);
+ b.onpointerdown=e=>{e.preventDefault();down()};
+ b.onpointerup=b.onpointercancel=b.onpointerleave=up;
+ b.oncontextmenu=e=>e.preventDefault();
+}
+hold('l',()=>key.l=true,()=>key.l=false);
+hold('r',()=>key.r=true,()=>key.r=false);
+hold('j',jump,()=>{});
+const map={ArrowLeft:'l',ArrowRight:'r'};
+onkeydown=e=>{if(map[e.key])key[map[e.key]]=true;if(e.key===' '||e.key==='ArrowUp'){e.preventDefault();if(!e.repeat)jump()}};
+onkeyup=e=>{if(map[e.key])key[map[e.key]]=false};
+let last=performance.now(),acc=0;
+function loop(t){
+ acc+=Math.min(100,t-last);last=t;
+ while(acc>=16.67){step();acc-=16.67}
+ draw();requestAnimationFrame(loop);
+}
+reset();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
